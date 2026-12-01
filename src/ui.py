@@ -98,28 +98,63 @@ ALERT_STYLE = {
 }
 SEVERITY = ALERT_STYLE  # backwards-compatible name
 
-def severity_badge(a):
+# Patient view: same flags, calmer presentation — no clinical severity grading,
+# plain section titles, simplified sources. Clinician view keeps full detail.
+PATIENT_TITLES = {
+    "Drug interaction": "Combinations to ask your doctor about",
+    "Older-adult caution (Beers)": "Medicines to review at your age",
+    "Side effects to watch": "Side effects to mention",
+}
+PATIENT_BADGE = {
+    "Drug interaction": "Combination to check",
+    "Older-adult caution (Beers)": "Worth reviewing",
+    "Side effects to watch": "Side effects to watch",
+}
+PATIENT_INK, PATIENT_BG, PATIENT_BORDER = "#475569", "#F1F5F9", "#CBD5E1"
+
+def simplify_source(src):
+    s = (src or "").lower()
+    if "beers" in s:
+        return "Based on the AGS Beers Criteria 2023, an older-adult safety list"
+    if "dailymed" in s or "label" in s:
+        return "Based on FDA drug labels"
+    return "Based on published safety rules"
+
+def severity_badge(a, clinician=True):
     s = ALERT_STYLE.get(a["type"], {"label": a["type"], "color": INK2, "bg": "#F3F4F6", "icon": "info"})
+    if not clinician:
+        txt = PATIENT_BADGE.get(a["type"], s["label"])
+        return (f'<span class="mg-sev" style="color:{PATIENT_INK};background:{PATIENT_BG};border-color:{PATIENT_BORDER}" '
+                f'role="note" aria-label="{html.escape(txt)}">{line_icon(s["icon"], 15, PATIENT_INK)}{html.escape(txt)}</span>')
     level = a.get("severity")
     txt = s["label"] + (f" · {level}" if level and level != "Info" else "")
+    rid = a.get("rule_id", "")
+    if a["type"] == "Drug interaction" and rid:
+        txt += f" · {rid}"
+    elif a["type"] == "Older-adult caution (Beers)":
+        txt += " · Beers 2023"
     return (f'<span class="mg-sev" style="color:{s["color"]};background:{s["bg"]};border-color:{s["color"]}55" '
             f'role="note" aria-label="{html.escape(txt)}">{line_icon(s["icon"], 15, s["color"])}{html.escape(txt)}</span>')
 
-def section_title(alert_type, count):
+def section_title(alert_type, count, clinician=True):
     s = ALERT_STYLE[alert_type]
-    return (f'<div class="mg-sec">{line_icon(s["icon"], 22, s["color"])}<span>{s["title"]}</span>'
+    title = s["title"] if clinician else PATIENT_TITLES.get(alert_type, s["title"])
+    color = s["color"] if clinician else PATIENT_INK
+    return (f'<div class="mg-sec">{line_icon(s["icon"], 22, color)}<span>{title}</span>'
             f'<span class="mg-count">{count}</span></div>')
 
-def alert_card(a):
+def alert_card(a, clinician=True):
     s = ALERT_STYLE.get(a["type"], {"color": INK2})
     drugs = [d.strip() for d in a["drugs"].split("+")]
     icons = "".join(icon_svg(d, 36) for d in drugs[:4])
     note = f'<div class="mg-src"><i>{html.escape(a["note"])}</i></div>' if a.get("note") else ""
-    return f"""<div class="mg-alert" style="border-left-color:{s['color']}">
-  <div class="mg-alert-top">{severity_badge(a)}</div>
+    border = s["color"] if clinician else PATIENT_BORDER
+    source = f'Source: {html.escape(a["source"])}' if clinician else html.escape(simplify_source(a["source"]))
+    return f"""<div class="mg-alert" style="border-left-color:{border}">
+  <div class="mg-alert-top">{severity_badge(a, clinician)}</div>
   <div class="mg-alert-head"><span class="mg-icons">{icons}</span><span class="mg-alert-drugs">{html.escape(a['drugs'])}</span></div>
   <div class="mg-alert-msg">{html.escape(a['message'])}</div>
-  {note}<div class="mg-src">Source: {html.escape(a['source'])}</div>
+  {note}<div class="mg-src">{source}</div>
 </div>"""
 
 def step_box(n, title, body, ml=False):

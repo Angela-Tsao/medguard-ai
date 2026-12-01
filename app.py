@@ -28,7 +28,7 @@ SUPPLEMENT_RE = re.compile(r"\b(vitamin\s*[a-z0-9]?\b|fish oil|omega-?3|suppleme
 DISCLAIMER = ("MedGuard AI helps you share an accurate medication list with your doctor or pharmacist. It is not a tool for "
               "making medication decisions: it does not tell you whether a medication is safe for you, and every flag must be reviewed "
               "by a doctor or pharmacist. Do not start, stop or change any medication based on this app. "
-              "Student prototype; 64 of 94 safety rules have been checked against their sources by the team, none yet by a pharmacist.")
+              "Student prototype; safety rules are a sample pending verification.")
 POSITIONING = ("A communication bridge between patients and clinicians: it turns the list a patient writes into a clear, "
                "standardized list so the doctor or pharmacist knows what the patient is actually taking, and flags items "
                "for the clinician to review.")
@@ -198,13 +198,13 @@ with tab_check:
         meds = st.session_state["confirmed"]
         groups = {t: [a for a in alerts if a["type"] == t] for t in ui.ALERT_STYLE}
         with st.container(key="mgbox_report"):
-            st.subheader("3. Medication summary for your clinician" if not nurse else "3. Medication summary and flags for review")
+            st.subheader("3. Your summary to bring to your doctor" if not nurse else "3. Medication summary and flags for review")
             md(ui.notice("<b>For your doctor or pharmacist to review.</b> These flags come from published rules and are "
                          "<b>not a judgment about your treatment</b>. Your doctor may have good reasons for your current medications. "
                          "Do not start, stop or change anything on your own.", "shield", ui.ACCENT, "#FEF2F2"))
             src_text = st.session_state.get("source_text", "")
             if src_text:
-                md(ui.panel("What the patient wrote, in their own words",
+                md(ui.panel("What you wrote, in your own words" if not nurse else "What the patient wrote, in their own words",
                             f'<div class="mg-orig">{highlight_original(src_text, st.session_state.get("detections"))}</div>'
                             '<div class="mg-src" style="margin-top:10px"><mark class="mg-hl-ok">green</mark> = recognized · '
                             '<mark class="mg-hl-rev">amber</mark> = needed confirmation · <b>anything not highlighted was not recognized.</b> '
@@ -213,24 +213,12 @@ with tab_check:
                             "file-text", "#4B5563"))
             m1, m2, m3, m4 = st.columns(4)
             m1.metric("Medications checked", len([m for m in meds if m in IN_SCOPE]))
-            m2.metric("Interactions", len(groups["Drug interaction"]))
-            m3.metric("Older-adult cautions", len(groups["Older-adult caution (Beers)"]))
-            m4.metric("Not assessed", len(not_assessed))
+            m2.metric("Interactions" if nurse else "Combinations to check", len(groups["Drug interaction"]))
+            m3.metric("Older-adult cautions" if nurse else "To review at your age", len(groups["Older-adult caution (Beers)"]))
+            m4.metric("Not assessed" if nurse else "Not checked", len(not_assessed))
             if not alerts:
                 md(ui.notice("No alerts in our limited rule set. <b>This does not mean the combination is safe.</b>",
                              "info", "#047857", "#ECFDF5"))
-            left, right = st.columns([3, 2], gap="large")
-            with left:
-                for t, items in groups.items():
-                    if items:
-                        md(ui.section_title(t, len(items)))
-                        for a in items:
-                            md(ui.alert_card(a))
-                if not_assessed:
-                    md(f'<div class="mg-sec">{ui.line_icon("circle-dash", 22, "#4B5563")}<span>Not assessed</span>'
-                       f'<span class="mg-count">{len(not_assessed)}</span></div>')
-                    md(f'<div class="mg-alert" style="border-left-color:#9CA3AF"><div class="mg-alert-msg">These are outside our '
-                       f'current rule set, so we cannot say anything about them: <b>{html.escape(", ".join(not_assessed))}</b>.</div></div>')
             qs = []
             for a in groups["Drug interaction"]:
                 qs.append(f"Is it OK for me to take {a['drugs'].replace(' + ', ' and ')} together?")
@@ -240,11 +228,29 @@ with tab_check:
                 qs.append(f"Which side effects of {a['drugs']} should I call you about?")
             if not_assessed:
                 qs.append("Can you check " + ", ".join(not_assessed) + " against my other medications?")
+            qbody = "".join(f'<div class="mg-q"><b>{n}.</b><span>{html.escape(q)}</span></div>' for n, q in enumerate(qs, 1)) \
+                    or '<div class="mg-q">No questions generated.</div>'
+            def flags_block():
+                for t, items in groups.items():
+                    if items:
+                        md(ui.section_title(t, len(items), clinician=nurse))
+                        for a in items:
+                            md(ui.alert_card(a, clinician=nurse))
+                if not_assessed:
+                    md(f'<div class="mg-sec">{ui.line_icon("circle-dash", 22, "#4B5563")}<span>{"Not assessed" if nurse else "Not checked"}</span>'
+                       f'<span class="mg-count">{len(not_assessed)}</span></div>')
+                    md(f'<div class="mg-alert" style="border-left-color:#9CA3AF"><div class="mg-alert-msg">These are outside our '
+                       f'current rule set, so we cannot say anything about them: <b>{html.escape(", ".join(not_assessed))}</b>.</div></div>')
+            today = datetime.date.today().strftime("%b %d, %Y")
+            if not nurse:
+                # Patient view: questions first — they are the takeaway for the visit.
+                md(ui.panel("Questions to bring to your doctor", qbody, "message", ui.ACCENT))
+            left, right = st.columns([3, 2], gap="large")
+            with left:
+                flags_block()
             with right:
-                body = "".join(f'<div class="mg-q"><b>{n}.</b><span>{html.escape(q)}</span></div>' for n, q in enumerate(qs, 1)) \
-                       or '<div class="mg-q">No questions generated.</div>'
-                md(ui.panel("Questions to ask your doctor or pharmacist", body, "message", ui.ACCENT))
-                today = datetime.date.today().strftime("%b %d, %Y")
+                if nurse:
+                    md(ui.panel("Questions to ask your doctor or pharmacist", qbody, "message", ui.ACCENT))
                 sheet = f"""<!doctype html><html><head><meta charset="utf-8"><title>MedGuard AI - pharmacist visit sheet</title>
 <style>body{{font-family:Inter,Arial,sans-serif;max-width:760px;margin:30px auto;color:#1F2937}}td,th{{border:1px solid #E5E7EB;padding:8px;text-align:left}}
 table{{border-collapse:collapse;width:100%}}h1{{color:#B91C1C}}.s{{color:#6B7280;font-size:12px}}</style></head><body>
@@ -468,6 +474,6 @@ with tab_rai:
             ["Model", "Logistic regression on character patterns + dictionary similarity; threshold set by cost (miss = 10× false flag)"],
             ["Training data", "Synthetic sentences; split by drug, template and word to prevent leakage"],
             ["Evaluation", "Synthetic test, hand-written set, two 150-sentence team tests (each scored once), 30-list end-to-end alert test. Next: 10–20 lists written by people outside the team"],
-            ["Known limits", "English only; 101-medication list; 64 of 94 rules checked against sources by the team, not yet by a pharmacist; single-word names"],
+            ["Known limits", "English only; 101-medication list; rules pending pharmacist verification; single-word names"],
             ["Privacy", "No real patient data; nothing is stored after the session"],
         ], columns=["Item", "Details"]).set_index("Item"))
