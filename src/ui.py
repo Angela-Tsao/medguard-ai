@@ -116,7 +116,7 @@ def simplify_source(src):
     s = (src or "").lower()
     if "beers" in s:
         return "Based on the AGS Beers Criteria 2023, an older-adult safety list"
-    if "dailymed" in s or "label" in s:
+    if "dailymed" in s or "label" in s or "prescribing information" in s:
         return "Based on FDA drug labels"
     return "Based on published safety rules"
 
