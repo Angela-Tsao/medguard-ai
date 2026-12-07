@@ -3,6 +3,16 @@
 Medication safety alerts for older adults. Free-text medication list in → recognized medications →
 user confirmation → alerts (drug interactions, Beers Criteria cautions, geriatric side effects) with sources.
 
+## 🏆 Demo Day 2026 — People's Choice Award
+
+MedGuard AI won the **People's Choice** class award (Purple Section) at the UW Foster School of Business
+Demo Day 2026 — voted by classmates as the project they would most want to use.
+BUS AN 517 · Machine Learning Methods & AI · MS Business Analytics (Instructor: Dr. Farah Akoum).
+
+**Live demo:** https://medguard-ai-jnnymsavvxlxkrird8qjr9.streamlit.app/
+
+![People's Choice Award — MedGuard AI, UW Foster Demo Day 2026](docs/Demo-Day-Peoples-Choice-MedGuard-AI.png)
+
 **For judges:** [Model card](docs/MedGuard_AI_Model_Card.docx) · [Technical report](docs/MedGuard_AI_Technical_Report.docx) ·
 [Full ML analysis (notebook, all outputs)](MedGuard_ML_Analysis.ipynb). MedGuard AI is decision support for clinicians:
 every flag is for a doctor or pharmacist to review, and patients must not use it to make medication decisions on their own.
