@@ -1,8 +1,8 @@
 streamlit
 pandas
-numpy
-scipy
-scikit-learn
+numpy<3
+scipy<2
+scikit-learn==1.9.1
 rapidfuzz
 wordfreq
 matplotlib
